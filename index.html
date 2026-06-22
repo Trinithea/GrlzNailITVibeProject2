@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dnešní počasí</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <h1>Dnešní počasí</h1>
+      <p id="status">Načítám počasí...</p>
+      <div id="weather" class="weather hidden">
+        <div class="row"><span>Lokace:</span> <strong id="location"></strong></div>
+        <div class="row"><span>Teplota:</span> <strong id="temperature"></strong></div>
+        <div class="row"><span>Vítr:</span> <strong id="wind"></strong></div>
+        <div class="row"><span>Počasí:</span> <strong id="condition"></strong></div>
+        <div class="row"><span>Západ / východ slunce:</span> <strong id="sun"></strong></div>
+      </div>
+      <button id="refresh">Aktualizovat počasí</button>
+      <p class="hint">Pokud souhlasíte, použijte polohu zařízení; jinak se zobrazí počasí pro Prahu.</p>
+    </section>
+  </main>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const weatherEl = document.getElementById('weather');
+    const locationEl = document.getElementById('location');
+    const temperatureEl = document.getElementById('temperature');
+    const windEl = document.getElementById('wind');
+    const conditionEl = document.getElementById('condition');
+    const sunEl = document.getElementById('sun');
+    const refreshButton = document.getElementById('refresh');
+
+    const defaultCoords = { latitude: 50.0755, longitude: 14.4378 };
+    const weatherCodes = {
+      0: 'Jasno',
+      1: 'Částečně oblačno',
+      2: 'Oblačno',
+      3: 'Zataženo',
+      45: 'Mlha',
+      48: 'Sílící mlha',
+      51: 'Slabý mrholení',
+      53: 'Mírný mrholení',
+      55: 'Silný mrholení',
+      56: 'Slabé mrznoucí mrholení',
+      57: 'Silné mrznoucí mrholení',
+      61: 'Lehký déšť',
+      63: 'Mírný déšť',
+      65: 'Silný déšť',
+      66: 'Slabý mrznoucí déšť',
+      67: 'Silný mrznoucí déšť',
+      71: 'Lehký sníh',
+      73: 'Mírný sníh',
+      75: 'Silný sníh',
+      77: 'Sněhové krupky',
+      80: 'Mírný přeháňkový déšť',
+      81: 'Silný přeháňkový déšť',
+      82: 'Intenzivní přeháňkový déšť',
+      85: 'Lehký sněhový přeháněk',
+      86: 'Silný sněhový přeháněk',
+      95: 'Bouřka',
+      96: 'Bouřka se sílícími kroupami',
+      99: 'Bouřka s krupobitím'
+    };
+
+    async function fetchWeather(lat, lon) {
+      statusEl.textContent = 'Načítám počasí…';
+      weatherEl.classList.add('hidden');
+
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&daily=sunrise,sunset&timezone=Europe%2FPrague`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Chyba při načítání dat');
+        const data = await response.json();
+
+        const current = data.current_weather;
+        const sunrise = data.daily.sunrise[0];
+        const sunset = data.daily.sunset[0];
+
+        locationEl.textContent = `Lat ${lat.toFixed(3)}, Lon ${lon.toFixed(3)}`;
+        temperatureEl.textContent = `${current.temperature.toFixed(1)} °C`;
+        windEl.textContent = `${current.windspeed.toFixed(1)} km/h, směr ${current.winddirection}°`;
+        conditionEl.textContent = weatherCodes[current.weathercode] || 'Neznámé';
+        sunEl.textContent = `${sunrise} / ${sunset}`;
+
+        statusEl.textContent = 'Počasí pro dnešek:';
+        weatherEl.classList.remove('hidden');
+      } catch (error) {
+        statusEl.textContent = 'Nepodařilo se získat počasí. Zkuste to znovu.';
+        console.error(error);
+      }
+    }
+
+    function getLocationAndFetch() {
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Prohlížeč nepodporuje geolokaci. Zobrazuji výchozí průhonice.';
+        fetchWeather(defaultCoords.latitude, defaultCoords.longitude);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          fetchWeather(position.coords.latitude, position.coords.longitude);
+        },
+        () => {
+          statusEl.textContent = 'Geolokace odmítnuta. Zobrazuji počasí pro Prahu.';
+          fetchWeather(defaultCoords.latitude, defaultCoords.longitude);
+        },
+        { timeout: 10000 }
+      );
+    }
+
+    refreshButton.addEventListener('click', () => getLocationAndFetch());
+    getLocationAndFetch();
+  </script>
+</body>
+</html>
